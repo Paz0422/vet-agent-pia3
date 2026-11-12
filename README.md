@@ -62,7 +62,7 @@ Se abre en <http://localhost:8501>. Con `USAR_SIMULACION=true` en el `.env` no u
 4. **Para decidir mejor:** la información que falta, los diagnósticos a descartar y las incertidumbres.
 5. **Evidencia y citas** (plegable): las citas como notas al pie que muestran el fragmento y la fuente (una cita que no está en la evidencia recuperada se marca como posible invención del modelo), y los documentos que recuperó cada agente.
 
-Abajo, fija, la **barra de firma**: comentario + **Aprobar** / **Rechazar** (rechazar exige comentario). Después de aprobar aparece **Descargar informe (Markdown)**. Si el LLM falla, la demo explica el error y ofrece **Reintentar** desde el paso que falló. Mientras corre, el formulario y los botones quedan desactivados.
+Abajo, fija, la **barra de firma**: comentario + **Aprobar** / **Rechazar** (rechazar exige comentario). Después de aprobar aparecen **Descargar informe (PDF)** y **Descargar informe (Markdown)**. El PDF es el informe formal: los datos del caso, el nivel de riesgo con su por qué, el aviso, qué hacer ahora, los riesgos, lo que falta para decidir, las fuentes citadas y la firma con la fecha de aprobación, el modelo y la versión de los prompts. Si el LLM falla, la demo explica el error y ofrece **Reintentar** desde el paso que falló. Mientras corre, el formulario y los botones quedan desactivados.
 
 **Historial de casos.** Cada informe aprobado queda guardado en `historial/` (un JSON por caso, con el caso, el informe y el Markdown; la carpeta no se sube a git). En la barra lateral, **Historial de casos · N** los lista del más reciente al más antiguo con fecha, nivel de riesgo y resumen del caso: **Cargar** vuelve a poner el caso en el formulario y **Bajar** descarga su informe. Los borradores y los rechazos no se guardan. Si no se puede escribir el historial, la demo lo avisa y sigue funcionando.
 
@@ -120,6 +120,8 @@ vet-agent-pia3/
 │   ├── main.py · api.py   uso por terminal y por API (FastAPI)
 │   ├── vista_demo.py      campos del formulario y HTML/CSS de la demo (riesgo, acciones, diagrama, comparación)
 │   ├── historial.py       historial de casos aprobados en la demo (historial/, fuera de git)
+│   ├── informe_pdf.py     el informe aprobado en PDF (fpdf2)
+│   ├── fuentes/           DejaVu Sans para el PDF (tildes, ñ y símbolos), con su licencia libre
 │   ├── evaluar.py         compara B1 (LLM sin RAG), B2 (un agente con RAG) y B3 (multiagente)
 │   ├── pruebas.py         pruebas automáticas
 │   ├── agentes/           climático, diagnóstico, bioseguridad, moderador y su base común
