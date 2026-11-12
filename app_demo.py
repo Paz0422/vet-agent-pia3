@@ -19,6 +19,7 @@ import json
 import pathlib
 import time
 import uuid
+from datetime import datetime
 
 import openai
 import pandas as pd
@@ -32,7 +33,9 @@ from vet_agent.api import listar_escenarios, obtener_escenario
 from vet_agent.config import USAR_SIMULACION, LLM_MODELO, LLM_URL, LLM_TIMEOUT, DEMO_MODO_EQUIPO
 from vet_agent.datos import clima
 from vet_agent.grafo import construir_grafo, ESPECIALISTAS
+from vet_agent.informe_pdf import informe_a_pdf
 from vet_agent.main import CASO_H5N1
+from vet_agent.prompts import VERSION_PROMPTS
 
 st.set_page_config(page_title="VET·AGENT · Apoyo a la decisión", page_icon="🐔", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -621,14 +624,30 @@ def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
             if st.session_state.pop("falta_comentario", False):
                 st.warning("Escribe un comentario para que el moderador sepa qué corregir.")
         else:
-            aviso_col, descarga_col = st.columns([3, 1], vertical_alignment="center")
+            aviso_col, pdf_col, md_col = st.columns([2.2, 1, 1], vertical_alignment="center")
             aviso_col.success("Informe aprobado por el revisor.", icon=":material/verified:")
             informe = resultado.get("evaluacion", {}).get("informe", {})
             id_escenario = st.session_state.get("escenario_elegido")
-            nombre = f"informe_{id_escenario}.md" if id_escenario and id_escenario != ESCENARIO_EJEMPLO else "informe.md"
-            descarga_col.download_button("Descargar informe (Markdown)", informe_a_markdown(informe, resultado),
-                                         file_name=nombre, mime="text/markdown", icon=":material/download:",
-                                         type="primary", width="stretch")
+            base = f"informe_{id_escenario}" if id_escenario and id_escenario != ESCENARIO_EJEMPLO else "informe"
+            pdf_col.download_button("Descargar informe (PDF)", pdf_del_informe(informe, resultado),
+                                    file_name=f"{base}.pdf", mime="application/pdf", icon=":material/picture_as_pdf:",
+                                    type="primary", width="stretch")
+            md_col.download_button("Descargar informe (Markdown)", informe_a_markdown(informe, resultado),
+                                   file_name=f"{base}.md", mime="text/markdown", icon=":material/download:",
+                                   width="stretch")
+
+
+def pdf_del_informe(informe: dict, resultado: dict) -> bytes:
+    """El PDF del informe aprobado. Se arma una sola vez por analisis (cada recarga de la pagina lo reusaria)."""
+    guardado = st.session_state.get("pdf_informe")
+    if guardado and guardado[0] == st.session_state.get("thread_id"):
+        return guardado[1]
+    aprobacion = {"fecha": st.session_state.get("fecha_aprobacion"), "modelo": MODO,
+                  "version_prompts": VERSION_PROMPTS, "rechazos": vista_grafo().get("rechazos", 0)}
+    datos = informe_a_pdf(informe, resultado.get("resultados", {}), st.session_state.get("caso_a_analizar") or {},
+                          aprobacion, PENDIENTE)
+    st.session_state.pdf_informe = (st.session_state.get("thread_id"), datos)
+    return datos
 
 
 def ejecutar(pedido, lienzo):
@@ -657,6 +676,9 @@ def ejecutar(pedido, lienzo):
         # al aprobar solo se cierra el caso: el tiempo que importa es el de un rechazo
         if segundos is not None and not pedido["aprobado"]:
             st.session_state.segundos_revision = segundos
+        if segundos is not None and pedido["aprobado"]:
+            # queda en el PDF como fecha de la firma
+            st.session_state.fecha_aprobacion = datetime.now().strftime("%d-%m-%Y %H:%M")
 
 
 # ---------- pagina ----------

@@ -1081,12 +1081,46 @@ def prueba_demo_volver_al_caso_de_ejemplo():
 
 def prueba_demo_boton_descarga_solo_tras_aprobar():
     def revisar(at):
-        assert not hay_descarga(at, "Descargar informe (Markdown)")
+        for etiqueta in ("Descargar informe (Markdown)", "Descargar informe (PDF)"):
+            assert not hay_descarga(at, etiqueta)
         apretar(at, "Analizar")
-        assert not hay_descarga(at, "Descargar informe (Markdown)")  # aun en revision humana
+        for etiqueta in ("Descargar informe (Markdown)", "Descargar informe (PDF)"):
+            assert not hay_descarga(at, etiqueta)  # aun en revision humana
         apretar(at, "Aprobar")
-        assert hay_descarga(at, "Descargar informe (Markdown)")
+        for etiqueta in ("Descargar informe (Markdown)", "Descargar informe (PDF)"):
+            assert hay_descarga(at, etiqueta)
+        # el PDF es de este analisis y queda con la fecha de la firma
+        thread_id, pdf = at.session_state["pdf_informe"]
+        assert thread_id == at.session_state["thread_id"] and pdf.startswith(b"%PDF-")
+        assert at.session_state["fecha_aprobacion"]
     con_demo(revisar)
+
+
+def prueba_informe_pdf():
+    import copy
+    import re
+    import warnings
+    from vet_agent.informe_pdf import informe_a_pdf
+    from vet_agent.main import CASO_H5N1
+
+    def paginas(pdf):
+        return len(re.findall(rb"/Type /Page(?!s)", pdf))
+
+    informe = copy.deepcopy(llm.RESPUESTAS_SIMULADAS["moderador"]["informe"])
+    resultados = {a: llm.RESPUESTAS_SIMULADAS[a] for a in ("climatico", "diagnostico", "bioseguridad")}
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")  # un glifo que falte en la fuente u otro aviso de fpdf2 hace fallar la prueba
+        completo = informe_a_pdf(informe, resultados, CASO_H5N1,
+                                 {"fecha": "12-11-2026 14:40", "modelo": "simulado", "version_prompts": "v2", "rechazos": 1})
+        assert completo.startswith(b"%PDF-") and paginas(completo) >= 2
+        # lo que puede devolver un modelo chico: emojis, HTML, formato markdown, textos sueltos, un texto enorme
+        raro = {"nivel_riesgo_global": "<b>muy_alto</b>", "justificacion_riesgo": "**ojo** -- <script>x</script> 🐔",
+                "riesgos_identificados": ["texto suelto", {"riesgo": "sin dimension"}],
+                "recomendaciones": ["suelta", {"accion": "palabra " * 400, "prioridad": "inmediata", "fuentes": ["X"]}],
+                "fuentes_utilizadas": ["D1"], "informacion_faltante": "no es lista"}
+        pdf_raro = informe_a_pdf(raro, {"bioseguridad": {"notificacion_obligatoria": "si"}}, {"n_animales": "muchas"}, {})
+        assert pdf_raro.startswith(b"%PDF-")
+        assert paginas(informe_a_pdf({}, {}, {}, {})) >= 1  # informe vacio: igual sale, con los "sin datos"
 
 
 # ---------- pruebas del rediseno de la demo (diagrama, mapa, comparacion) ----------
@@ -1435,6 +1469,7 @@ if __name__ == "__main__":
         prueba_demo_cargar_escenario,
         prueba_demo_volver_al_caso_de_ejemplo,
         prueba_demo_boton_descarga_solo_tras_aprobar,
+        prueba_informe_pdf,
         prueba_demo_diagrama_del_grafo_en_vivo,
         prueba_demo_sin_internet_no_hay_mapa,
         prueba_demo_mapa_de_la_comuna,

@@ -11,6 +11,7 @@ openpyxl
 defusedxml
 tqdm
 streamlit>=1.50
+fpdf2
 langchain-openai
 requests
 fastapi
