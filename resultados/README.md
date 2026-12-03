@@ -173,6 +173,23 @@ Si `registro_corridas.csv` ya existe con otras columnas (de una versión anterio
 
 `ejemplo_registro_corridas.csv` tiene las mismas columnas que `registro_corridas.csv`, pero sus datos son simulados (`version_sistema` = `ejemplo`): sirve para mostrar el formato, no como resultado.
 
+## Paquete v2 (control E1)
+
+Completa la trazabilidad de una entrega de corridas sin volver a correr el LLM y sin tocar los CSV originales: todo se escribe en `<carpeta de la entrega>/v2/` (o en `--salida`). Se corre desde la raíz del repo.
+
+| Script | Qué genera | Necesita |
+|---|---|---|
+| `python -m vet_agent.trazabilidad --carpeta resultados/<entrega>` | `registro_corridas_v2.csv` y `registro_corridas_B1/B2/B3_v2.csv` (las mismas filas, más `entrada_json`, `entrada_fuente`, `entrada_sha256` y `entrada_tipo`: la Parte A tal como la recibió el sistema, sacada del commit de `version_sistema`; `reconstruida` si ese commit era `-dirty`), `tiempos_por_caso_v2.csv` (con `fallidas` corregida), `versiones_corridas.csv` (commit, versión de prompts, modelo, temperatura y max_tokens) y `LEEME_v2.md`. | Solo git y los CSV de la entrega (`registro_corridas*.csv`, `tiempos_por_caso.csv`). No usa LM Studio ni `chroma_db`. |
+| `python -m vet_agent.rag.recall_escenarios --registro resultados/<entrega>/registro_corridas.csv` | `recall_por_escenario.csv` (Recall@3 y Recall@5 por escenario y colección, con los `documentos_esperados` de la Parte B, y si los fragmentos de hoy coinciden con los de las corridas) y `manifiesto_corpus.csv` (pedazos, documentos y una huella sha256 por colección, que identifica la versión de la base). | La **misma** `chroma_db` de las corridas, sin reindexar entre medio. No llama al LLM. |
+
+La Parte B de los escenarios solo se usa en `recall_escenarios` para evaluar; nunca se le pasa al sistema ni se escribe en el registro v2.
+
+**Archivos armados a mano.** En el paquete v2 hay tres archivos que no genera ningún script del repo: se armaron a mano para responder el control E1 de Investigación.
+
+- `corpus_md_manifiesto.csv`: una fila por documento de `corpus/md/` usado en las corridas (267: diagnóstico 101, bioseguridad 85, climático 81), con `ruta`, `doc_id`, `carpeta`, `bytes`, `sha256`, `en_git` (si el archivo está versionado; 21 sí) y `limpiado_d04d21a` (si es uno de los 15 a los que el commit d04d21a les quitó la bibliografía).
+- `corpus_md_snapshot.zip`: copia de esos mismos 267 `.md` con sus rutas (`corpus/md/<colección>/<doc_id>.md`). Como `corpus/md/` casi no está en git, es la única copia del texto que se indexó. Sus tamaños y sha256 coinciden con el manifiesto.
+- `salidas_agentes_indice.csv`: una fila por cada JSON de `salidas_agentes/` (37 intentos de B3 en los 12 escenarios), con `archivo`, `id_corrida`, `escenario`, `repeticion`, `intento`, `estado` y `sha256` del archivo. 36 quedaron `ok` y 1 en `error` (`B3-IAAP-03-R2-I1`, reintentado como `B3-IAAP-03-R2-I2`).
+
 ## Limitaciones
 
 - Es **un solo caso** (`CASO_H5N1`) y una corrida completa por formato. Los tiempos varían entre corridas: por ejemplo, `llm_sin_rag` tardó entre 59 y 93 s con MLX.

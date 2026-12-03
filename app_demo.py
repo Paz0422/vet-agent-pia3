@@ -692,7 +692,7 @@ def historial_lateral(corriendo: bool):
         st.caption("Los informes que apruebes quedan aquí.")
     for c in casos:
         with st.container(border=True):
-            nivel = (c.get("nivel_riesgo") or "sin nivel").replace("_", " ")
+            nivel = str(c.get("nivel_riesgo") or "sin nivel").replace("_", " ")
             st.markdown(f"**{c.get('fecha', '').replace('T', ' ')[:16]}** · riesgo {nivel}")
             st.caption(resumen_caso(c.get("caso") or {}) or "caso sin datos")
             cargar_col, bajar_col = st.columns(2)
