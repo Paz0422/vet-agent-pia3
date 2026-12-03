@@ -9,6 +9,8 @@ corpus/md/**
 !corpus/md/reporte_validacion.xlsx
 !corpus/md/para_investigacion.xlsx
 corpus/D/*.pdf
+# casos aprobados en la demo (datos locales, ver vet_agent/historial.py)
+historial/
 .coverage
 .pytest_cache/
 # configuracion personal de editores y de Claude Code

@@ -11,7 +11,8 @@ Pantalla:
   como una linea ("4 agentes · 31 s · sin rondas de debate") que se puede desplegar;
 - el informe, ordenado por lo que hay que decidir: nivel de riesgo, que hacer ahora,
   riesgos One Health, lo que falta para decidir mejor y la evidencia;
-- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar).
+- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar);
+- en la barra lateral, el historial de casos aprobados (vet_agent/historial.py): cargar o bajar.
 El "Modo equipo" (barra lateral o DEMO_MODO_EQUIPO=true) agrega la comparacion B1·B2·B3,
 el JSON y las salidas de los agentes. Lo que se dibuja (HTML/CSS) esta en vet_agent/vista_demo.py.
 """
@@ -27,7 +28,7 @@ import streamlit.components.v1 as components
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from vet_agent import llm
+from vet_agent import historial, llm
 from vet_agent import vista_demo as vista
 from vet_agent.api import listar_escenarios, obtener_escenario
 from vet_agent.config import (USAR_SIMULACION, LLM_MODELO, LLM_URL, LLM_TIMEOUT, DEMO_MODO_EQUIPO,
@@ -663,6 +664,43 @@ def ejecutar(pedido, lienzo):
         # al aprobar solo se cierra el caso: el tiempo que importa es el de un rechazo
         if segundos is not None and not pedido["aprobado"]:
             st.session_state.segundos_revision = segundos
+        resultado = st.session_state.get("resultado") or {}
+        if segundos is not None and pedido["aprobado"] and "__interrupt__" not in resultado:
+            guardar_en_historial(resultado)
+
+
+def guardar_en_historial(resultado: dict):
+    """Guarda el caso aprobado. Solo se llama al aprobar: borradores y rechazos no se guardan."""
+    informe = resultado.get("evaluacion", {}).get("informe", {})
+    try:
+        historial.guardar(st.session_state.get("caso_a_analizar") or {}, informe,
+                          informe_a_markdown(informe, resultado), st.session_state.get("segundos_analisis"))
+        st.session_state.historial_error = None
+    except OSError as e:
+        # el informe ya esta aprobado y se puede descargar: no guardarlo no debe botar la demo
+        st.session_state.historial_error = f"{type(e).__name__}: {e}"
+
+
+def historial_lateral(corriendo: bool):
+    """Los casos aprobados, del mas reciente al mas antiguo, para volver a cargarlos o bajarlos."""
+    casos = historial.listar()
+    st.html(vista.h3(f"Historial de casos · {len(casos)}"))
+    if st.session_state.get("historial_error"):
+        st.warning("No se pudo guardar el caso en el historial "
+                   f"({st.session_state.historial_error}). El informe se puede descargar igual.")
+    if not casos:
+        st.caption("Los informes que apruebes quedan aquí.")
+    for c in casos:
+        with st.container(border=True):
+            nivel = (c.get("nivel_riesgo") or "sin nivel").replace("_", " ")
+            st.markdown(f"**{c.get('fecha', '').replace('T', ' ')[:16]}** · riesgo {nivel}")
+            st.caption(resumen_caso(c.get("caso") or {}) or "caso sin datos")
+            cargar_col, bajar_col = st.columns(2)
+            cargar_col.button("Cargar", key=f"cargar_{c['id']}", icon=":material/upload:", width="stretch",
+                              disabled=corriendo, on_click=cargar_en_formulario, args=(c.get("caso") or {},))
+            bajar_col.download_button("Bajar", c.get("markdown") or "", file_name=f"informe_{c['id']}.md",
+                                      mime="text/markdown", key=f"bajar_{c['id']}", icon=":material/download:",
+                                      width="stretch", disabled=corriendo)
 
 
 # ---------- pagina ----------
@@ -681,6 +719,7 @@ with st.sidebar:
               help="Agrega la comparación B1·B2·B3, el JSON del informe y las salidas de cada agente. "
                    "Es para el equipo del proyecto, no para el veterinario.")
     st.caption(AVISO)
+    historial_lateral(corriendo)
 
 st.html(vista.encabezado(MODO, AVISO))
 

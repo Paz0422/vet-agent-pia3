@@ -466,12 +466,18 @@ def con_demo(prueba, internet=sin_internet, con_ejemplo=True):
     dependen de internet. `internet` reemplaza a clima._get para simular otra respuesta.
     El formulario parte vacio; con `con_ejemplo` se carga el caso de ejemplo (CASO_H5N1) antes
     de la prueba, como lo haria el veterinario con "Cargar caso de ejemplo".
+    El historial de casos aprobados va a una carpeta temporal: las pruebas no ensucian historial/.
     """
+    import shutil
+    import tempfile
     import streamlit as st
     from streamlit.testing.v1 import AppTest
+    from vet_agent import historial
     cliente_original, ef_original, get_original = buscar._cliente, buscar._ef, clima._get
+    carpeta_original = historial.CARPETA
     buscar._cliente, buscar._ef = chromadb.EphemeralClient(), EmbeddingFalso()
     clima._get = internet
+    historial.CARPETA = pathlib.Path(tempfile.mkdtemp()) / "historial"
     st.cache_data.clear()  # el mapa guarda las coordenadas: que no queden de otra prueba
     try:
         at = AppTest.from_file(str(APP_DEMO), default_timeout=120)
@@ -482,6 +488,8 @@ def con_demo(prueba, internet=sin_internet, con_ejemplo=True):
         prueba(at)
     finally:
         buscar._cliente, buscar._ef, clima._get = cliente_original, ef_original, get_original
+        shutil.rmtree(historial.CARPETA.parent, ignore_errors=True)
+        historial.CARPETA = carpeta_original
         st.cache_data.clear()
 
 
@@ -1319,6 +1327,59 @@ def prueba_demo_vaciar_formulario():
     con_demo(revisar)
 
 
+def prueba_historial_guardar_listar_leer():
+    import shutil
+    import tempfile
+    from vet_agent import historial
+    original = historial.CARPETA
+    historial.CARPETA = pathlib.Path(tempfile.mkdtemp()) / "historial"
+    try:
+        assert historial.listar() == [], "sin carpeta no hay casos (y no falla)"
+        primero = historial.guardar({"comuna": "Quintero"}, {"nivel_riesgo_global": "alto"}, "# A", 12.5)
+        segundo = historial.guardar({"comuna": "Puchuncaví"}, {"nivel_riesgo_global": "bajo"}, "# B")
+        # mismo segundo: el orden lo decide la parte al azar; se fuerza uno mas antiguo
+        viejo = historial.CARPETA / f"{primero}.json"
+        primero_viejo = "20000101-000000-" + primero[-8:]
+        viejo.rename(historial.CARPETA / f"{primero_viejo}.json")
+        # archivos que se deben omitir: dañado y con nombre ajeno
+        (historial.CARPETA / "20990101-000000-deadbeef.json").write_text("{no es json", encoding="utf-8")
+        (historial.CARPETA / "otro.json").write_text("{}", encoding="utf-8")
+        casos = historial.listar()
+        assert [c["caso"]["comuna"] for c in casos] == ["Puchuncaví", "Quintero"], casos
+        caso = historial.leer(segundo)
+        assert caso["id"] == segundo and caso["nivel_riesgo"] == "bajo" and caso["markdown"] == "# B"
+        assert caso["segundos_analisis"] is None and casos[1]["segundos_analisis"] == 12.5
+        # ids invalidos o inexistentes: None (no se puede salir de la carpeta)
+        for malo in ("../pruebas", "otro", "", None, "20990101-000000-00000000"):
+            assert historial.leer(malo) is None, malo
+    finally:
+        shutil.rmtree(historial.CARPETA.parent, ignore_errors=True)
+        historial.CARPETA = original
+
+
+def prueba_demo_historial_guarda_solo_al_aprobar_y_carga_el_caso():
+    from vet_agent import historial
+    from vet_agent.main import CASO_H5N1
+
+    def revisar(at):
+        assert historial.listar() == []
+        apretar(at, "Analizar")
+        assert historial.listar() == [], "el borrador no se guarda"
+        at.text_area(key="comentarios").input("falta humedad")
+        apretar(at, "Rechazar")
+        assert historial.listar() == [], "el rechazo no se guarda"
+        apretar(at, "Aprobar")
+        casos = historial.listar()
+        assert len(casos) == 1 and casos[0]["caso"]["comuna"] == CASO_H5N1["comuna"]
+        assert casos[0]["markdown"].startswith("# Informe epidemiológico")
+        assert hay_descarga(at, "Bajar") and not avisos(at)
+        apretar(at, "Vaciar formulario")
+        assert at.text_input(key="caso_comuna").value == ""
+        apretar(at, "Cargar")
+        assert at.text_input(key="caso_comuna").value == CASO_H5N1["comuna"]
+    con_demo(revisar)
+
+
 def prueba_demo_sin_comuna_no_analiza_y_resumen_con_comuna():
     # IAAP-00 es la fila de ejemplo de la planilla de Investigacion y trae "(comuna)":
     # es un marcador, no una comuna. Antes pasaba la validacion y el resumen decia "(comuna)"
@@ -1548,6 +1609,8 @@ if __name__ == "__main__":
         prueba_demo_vaciar_formulario,
         prueba_demo_sin_comuna_no_analiza_y_resumen_con_comuna,
         prueba_demo_comparar_versiones,
+        prueba_historial_guardar_listar_leer,
+        prueba_demo_historial_guarda_solo_al_aprobar_y_carga_el_caso,
         prueba_vista_demo_escapa_html_y_numera_citas,
         prueba_vista_demo_siguiente_nodo,
         prueba_vista_demo_formulario_ida_y_vuelta,
