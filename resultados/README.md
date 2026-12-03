@@ -184,6 +184,12 @@ Completa la trazabilidad de una entrega de corridas sin volver a correr el LLM y
 
 La Parte B de los escenarios solo se usa en `recall_escenarios` para evaluar; nunca se le pasa al sistema ni se escribe en el registro v2.
 
+**Archivos armados a mano.** En el paquete v2 hay tres archivos que no genera ningún script del repo: se armaron a mano para responder el control E1 de Investigación.
+
+- `corpus_md_manifiesto.csv`: una fila por documento de `corpus/md/` usado en las corridas (267: diagnóstico 101, bioseguridad 85, climático 81), con `ruta`, `doc_id`, `carpeta`, `bytes`, `sha256`, `en_git` (si el archivo está versionado; 21 sí) y `limpiado_d04d21a` (si es uno de los 15 a los que el commit d04d21a les quitó la bibliografía).
+- `corpus_md_snapshot.zip`: copia de esos mismos 267 `.md` con sus rutas (`corpus/md/<colección>/<doc_id>.md`). Como `corpus/md/` casi no está en git, es la única copia del texto que se indexó. Sus tamaños y sha256 coinciden con el manifiesto.
+- `salidas_agentes_indice.csv`: una fila por cada JSON de `salidas_agentes/` (37 intentos de B3 en los 12 escenarios), con `archivo`, `id_corrida`, `escenario`, `repeticion`, `intento`, `estado` y `sha256` del archivo. 36 quedaron `ok` y 1 en `error` (`B3-IAAP-03-R2-I1`, reintentado como `B3-IAAP-03-R2-I2`).
+
 ## Limitaciones
 
 - Es **un solo caso** (`CASO_H5N1`) y una corrida completa por formato. Los tiempos varían entre corridas: por ejemplo, `llm_sin_rag` tardó entre 59 y 93 s con MLX.
