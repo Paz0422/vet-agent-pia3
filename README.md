@@ -63,6 +63,8 @@ Se abre en <http://localhost:8501>. Con `USAR_SIMULACION=true` en el `.env` no u
 
 Abajo, fija, la **barra de firma**: comentario + **Aprobar** / **Rechazar** (rechazar exige comentario). Después de aprobar aparece **Descargar informe (Markdown)**. Si el LLM falla, la demo explica el error y ofrece **Reintentar** desde el paso que falló. Mientras corre, el formulario y los botones quedan desactivados.
 
+**Historial de casos.** Cada informe aprobado queda guardado en `historial/` (un JSON por caso, con el caso, el informe y el Markdown; la carpeta no se sube a git). En la barra lateral, **Historial de casos · N** los lista del más reciente al más antiguo con fecha, nivel de riesgo y resumen del caso: **Cargar** vuelve a poner el caso en el formulario y **Bajar** descarga su informe. Los borradores y los rechazos no se guardan. Si no se puede escribir el historial, la demo lo avisa y sigue funcionando.
+
 **Modo equipo.** La comparación B1·B2·B3 (lee los `comparacion*.csv` de `resultados/`), el JSON del informe y las salidas de cada agente son para el equipo, no para el veterinario. Se activan con el interruptor **Modo equipo** de la barra lateral o con `DEMO_MODO_EQUIPO=true` en el `.env` (apagado por defecto).
 
 El tema (modo claro de alto contraste, acento verde azulado) está en `.streamlit/config.toml`. Los campos del formulario y el HTML/CSS de la pantalla están en `vet_agent/vista_demo.py`.
@@ -116,6 +118,7 @@ vet-agent-pia3/
 │   ├── prompts.py         prompts de los agentes (versión v2, con límites de largo; VERSION_PROMPTS)
 │   ├── main.py · api.py   uso por terminal y por API (FastAPI)
 │   ├── vista_demo.py      campos del formulario y HTML/CSS de la demo (riesgo, acciones, diagrama, comparación)
+│   ├── historial.py       historial de casos aprobados en la demo (historial/, fuera de git)
 │   ├── evaluar.py         compara B1 (LLM sin RAG), B2 (un agente con RAG) y B3 (multiagente)
 │   ├── pruebas.py         pruebas automáticas
 │   ├── agentes/           climático, diagnóstico, bioseguridad, moderador y su base común
