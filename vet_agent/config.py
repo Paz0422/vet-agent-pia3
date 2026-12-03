@@ -30,3 +30,7 @@ MAX_CARACTERES_FRAGMENTO = int(os.getenv("MAX_CARACTERES_FRAGMENTO", "1200"))
 # true = la demo muestra desde el inicio el "Modo equipo" (comparacion B1/B2/B3, JSON y
 # salidas de los agentes); igual se puede prender y apagar en la barra lateral
 DEMO_MODO_EQUIPO = os.getenv("DEMO_MODO_EQUIPO", "false").lower() == "true"
+# tope de tokens de cada respuesta SOLO en la demo (app_demo.py lo aplica a llm.py en su
+# propio proceso). evaluar.py y main.py siguen usando LLM_MAX_TOKENS: las corridas oficiales
+# no cambian. El prompt del moderador + este tope tienen que caber en el Context Length de LM Studio.
+LLM_MAX_TOKENS_DEMO = int(os.getenv("LLM_MAX_TOKENS_DEMO", "8000"))
