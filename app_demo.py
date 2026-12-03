@@ -27,9 +27,15 @@ import streamlit.components.v1 as components
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
+from vet_agent import llm
 from vet_agent import vista_demo as vista
 from vet_agent.api import listar_escenarios, obtener_escenario
-from vet_agent.config import USAR_SIMULACION, LLM_MODELO, LLM_URL, LLM_TIMEOUT, DEMO_MODO_EQUIPO
+from vet_agent.config import (USAR_SIMULACION, LLM_MODELO, LLM_URL, LLM_TIMEOUT, DEMO_MODO_EQUIPO,
+                              LLM_MAX_TOKENS_DEMO)
+
+# la demo usa su propio tope de tokens (el informe del moderador no cabe en 4096). Se cambia solo
+# en este proceso y antes de crear el cliente del LLM; evaluar.py corre aparte y sigue con LLM_MAX_TOKENS.
+llm.LLM_MAX_TOKENS = LLM_MAX_TOKENS_DEMO
 from vet_agent.datos import clima
 from vet_agent.grafo import construir_grafo, ESPECIALISTAS
 from vet_agent.main import CASO_H5N1
@@ -83,7 +89,7 @@ def explicar_error(e: Exception) -> str:
                 "(con más predicciones a la vez, el contexto se puede repartir entre ellas).")
     if isinstance(e, ValueError):
         return ("El modelo no entregó un JSON válido ni con reintentos. Si la respuesta se cortó, "
-                "sube LLM_MAX_TOKENS en el .env.")
+                "sube LLM_MAX_TOKENS_DEMO en el .env (o el Context Length en LM Studio).")
     return "LM Studio devolvió un error."
 
 
