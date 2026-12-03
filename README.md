@@ -22,6 +22,7 @@ Todos los comandos se corren desde la carpeta principal del repo.
 5. Carga el modelo en **LM Studio**:
    - Modelo: `qwen/qwen3-4b-2507` (Qwen3-4B Q4_K_M, GGUF).
    - Al cargarlo, sube **Context Length** a `16384` y deja **Max Concurrent Predictions** en `1`. Con menos contexto el moderador falla con `exceed_context_size_error`.
+   - La demo usa su propio tope de tokens por respuesta, `LLM_MAX_TOKENS_DEMO` (8000 por defecto, en el `.env`). Aplica solo a `app_demo.py`: `evaluar.py` y `main.py` siguen con `LLM_MAX_TOKENS` (4096). El prompt del moderador (~7000 tokens) más este tope tienen que caber en el Context Length de 16384.
    - Enciende el servidor (pestaña *Developer* → *Start Server*, o `lms server start`). Debe quedar en `http://localhost:1234/v1`, que es el `LLM_URL` del `.env`.
 6. **Sin LM Studio** (solo para probar): en el `.env` cambia `USAR_SIMULACION=false` por `USAR_SIMULACION=true`. Los agentes responden con textos de ejemplo.
 

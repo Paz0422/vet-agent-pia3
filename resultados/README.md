@@ -173,6 +173,17 @@ Si `registro_corridas.csv` ya existe con otras columnas (de una versión anterio
 
 `ejemplo_registro_corridas.csv` tiene las mismas columnas que `registro_corridas.csv`, pero sus datos son simulados (`version_sistema` = `ejemplo`): sirve para mostrar el formato, no como resultado.
 
+## Paquete v2 (control E1)
+
+Completa la trazabilidad de una entrega de corridas sin volver a correr el LLM y sin tocar los CSV originales: todo se escribe en `<carpeta de la entrega>/v2/` (o en `--salida`). Se corre desde la raíz del repo.
+
+| Script | Qué genera | Necesita |
+|---|---|---|
+| `python -m vet_agent.trazabilidad --carpeta resultados/<entrega>` | `registro_corridas_v2.csv` y `registro_corridas_B1/B2/B3_v2.csv` (las mismas filas, más `entrada_json`, `entrada_fuente`, `entrada_sha256` y `entrada_tipo`: la Parte A tal como la recibió el sistema, sacada del commit de `version_sistema`; `reconstruida` si ese commit era `-dirty`), `tiempos_por_caso_v2.csv` (con `fallidas` corregida), `versiones_corridas.csv` (commit, versión de prompts, modelo, temperatura y max_tokens) y `LEEME_v2.md`. | Solo git y los CSV de la entrega (`registro_corridas*.csv`, `tiempos_por_caso.csv`). No usa LM Studio ni `chroma_db`. |
+| `python -m vet_agent.rag.recall_escenarios --registro resultados/<entrega>/registro_corridas.csv` | `recall_por_escenario.csv` (Recall@3 y Recall@5 por escenario y colección, con los `documentos_esperados` de la Parte B, y si los fragmentos de hoy coinciden con los de las corridas) y `manifiesto_corpus.csv` (pedazos, documentos y una huella sha256 por colección, que identifica la versión de la base). | La **misma** `chroma_db` de las corridas, sin reindexar entre medio. No llama al LLM. |
+
+La Parte B de los escenarios solo se usa en `recall_escenarios` para evaluar; nunca se le pasa al sistema ni se escribe en el registro v2.
+
 ## Limitaciones
 
 - Es **un solo caso** (`CASO_H5N1`) y una corrida completa por formato. Los tiempos varían entre corridas: por ejemplo, `llm_sin_rag` tardó entre 59 y 93 s con MLX.
