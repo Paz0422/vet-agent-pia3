@@ -11,7 +11,8 @@ Pantalla:
   como una linea ("4 agentes · 31 s · sin rondas de debate") que se puede desplegar;
 - el informe, ordenado por lo que hay que decidir: nivel de riesgo, que hacer ahora,
   riesgos One Health, lo que falta para decidir mejor y la evidencia;
-- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar);
+- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar PDF o Markdown);
+- "Nuevo caso" (arriba del informe y junto a las descargas) limpia todo menos el historial;
 - en la barra lateral, el historial de casos aprobados (vet_agent/historial.py): cargar o bajar.
 El "Modo equipo" (barra lateral o DEMO_MODO_EQUIPO=true) agrega la comparacion B1·B2·B3,
 el JSON y las salidas de los agentes. Lo que se dibuja (HTML/CSS) esta en vet_agent/vista_demo.py.
@@ -615,6 +616,24 @@ def pedir_formulario_vacio():
     st.session_state.escenario_elegido = None
 
 
+def pedir_nuevo_caso():
+    """Deja la pagina como al inicio para ingresar otro caso. El historial de aprobados no se toca."""
+    for clave in ("resultado", "error", "avance", "thread_id", "caso_a_analizar", "pdf_informe",
+                  "fecha_aprobacion", "segundos_analisis", "segundos_revision", "plegar_formulario",
+                  "falta_comentario", "historial_error"):
+        st.session_state.pop(clave, None)
+    st.session_state.comentarios = ""
+    st.session_state.grafo_vista = vista.grafo_inicial()
+    pedir_formulario_vacio()
+    st.session_state.subir = True  # vuelve arriba, al formulario vacio
+
+
+def boton_nuevo_caso(clave: str, corriendo: bool):
+    st.button("Nuevo caso", key=clave, icon=":material/add:", width="stretch", disabled=corriendo,
+              on_click=pedir_nuevo_caso,
+              help="Limpia el informe y el formulario para ingresar otro caso. El historial de casos aprobados se mantiene.")
+
+
 def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
     """Barra fija abajo: firmar (aprobar/rechazar) el borrador o descargar el informe aprobado."""
     with st.container(key="firma"):
@@ -631,7 +650,7 @@ def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
             if st.session_state.pop("falta_comentario", False):
                 st.warning("Escribe un comentario para que el moderador sepa qué corregir.")
         else:
-            aviso_col, pdf_col, md_col = st.columns([2.2, 1, 1], vertical_alignment="center")
+            aviso_col, pdf_col, md_col, nuevo_col = st.columns([1.8, 1, 1, 0.8], vertical_alignment="center")
             aviso_col.success("Informe aprobado por el revisor.", icon=":material/verified:")
             informe = resultado.get("evaluacion", {}).get("informe", {})
             id_escenario = st.session_state.get("escenario_elegido")
@@ -642,6 +661,8 @@ def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
             md_col.download_button("Descargar informe (Markdown)", informe_a_markdown(informe, resultado),
                                    file_name=f"{base}.md", mime="text/markdown", icon=":material/download:",
                                    width="stretch")
+            with nuevo_col:
+                boton_nuevo_caso("nuevo_caso_firma", corriendo)
 
 
 def pdf_del_informe(informe: dict, resultado: dict) -> bytes:
@@ -779,6 +800,9 @@ if error:
         st.button("Reintentar", icon=":material/refresh:", disabled=corriendo, on_click=pedir_reintento)
 
 if resultado:
+    # arriba del informe (en revision o aprobado): descartarlo y partir con otro caso
+    with st.columns([5, 1])[1]:
+        boton_nuevo_caso("nuevo_caso_arriba", corriendo)
     mostrar_informe(resultado, pausa)
 
 if st.session_state.get("modo_equipo"):

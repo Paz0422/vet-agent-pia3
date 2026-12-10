@@ -1319,6 +1319,7 @@ def prueba_vista_demo_escapa_html_y_numera_citas():
     assert vista.COLOR_RIESGO["alto"] in bloque and "&lt;b&gt;hola&lt;/b&gt;." in bloque and "<b>hola" not in bloque
     # la confianza general la calcula la demo: va como "estimada" y con su texto de ayuda
     assert "Confianza estimada: media" in bloque and "Confianza media" not in bloque
+    assert "va-ayuda" not in bloque, "sin el ? junto a la confianza: la ayuda va en el title"
     assert f'title="{vista.esc(vista.AYUDA_CONFIANZA_AGENTES)}"' in bloque, "sin confianza en los riesgos, usa la de los agentes"
     con_riesgos = vista.bloque_riesgo({"riesgos_identificados": [{"confianza": "alta"}]}, "alta", "", "")
     assert f'title="{vista.esc(vista.AYUDA_CONFIANZA)}"' in con_riesgos
@@ -1411,6 +1412,33 @@ def prueba_demo_historial_guarda_solo_al_aprobar_y_carga_el_caso():
         assert at.text_input(key="caso_comuna").value == ""
         apretar(at, "Cargar")
         assert at.text_input(key="caso_comuna").value == CASO_H5N1["comuna"]
+    con_demo(revisar)
+
+
+def prueba_demo_nuevo_caso_deja_todo_limpio():
+    from vet_agent import historial
+
+    def revisar(at):
+        assert not hay_boton(at, "Nuevo caso"), "sin informe no hay nada que limpiar"
+        apretar(at, "Analizar")
+        assert hay_boton(at, "Nuevo caso"), "tambien con el borrador en revision"
+        at.text_area(key="comentarios").input("revisado en terreno")
+        apretar(at, "Aprobar")
+        assert len(historial.listar()) == 1 and hay_descarga(at, "Descargar informe (PDF)")
+        apretar(at, "Nuevo caso")
+        estado = at.session_state
+        for clave in ("resultado", "error", "thread_id", "caso_a_analizar", "pdf_informe", "fecha_aprobacion",
+                      "plegar_formulario", "segundos_analisis"):
+            assert clave not in estado or not estado[clave], clave
+        assert not hay_boton(at, "Nuevo caso") and not hay_boton(at, "Aprobar")
+        assert not hay_descarga(at, "Descargar informe (PDF)") and not hay_descarga(at, "Descargar informe (Markdown)")
+        assert not any(e.label.startswith("Caso analizado") for e in at.expander), "el formulario vuelve abierto"
+        assert at.text_input(key="caso_comuna").value == "" and estado["escenario_elegido"] is None
+        assert len(historial.listar()) == 1 and hay_descarga(at, "Bajar"), "el historial no se borra"
+        # queda listo para otro caso, con los comentarios vacios
+        at.selectbox(key="escenario_elegido").select("Caso de ejemplo (H5N1)").run()
+        apretar(at, "Analizar")
+        assert hay_boton(at, "Aprobar") and at.text_area(key="comentarios").value == ""
     con_demo(revisar)
 
 
@@ -1646,6 +1674,7 @@ if __name__ == "__main__":
         prueba_demo_comparar_versiones,
         prueba_historial_guardar_listar_leer,
         prueba_demo_historial_guarda_solo_al_aprobar_y_carga_el_caso,
+        prueba_demo_nuevo_caso_deja_todo_limpio,
         prueba_vista_demo_escapa_html_y_numera_citas,
         prueba_vista_demo_siguiente_nodo,
         prueba_vista_demo_formulario_ida_y_vuelta,
