@@ -334,10 +334,8 @@ CSS = """
 .va-riesgo .frase { font-size: 1.35rem; font-weight: 700; color: var(--va-tinta); line-height: 1.38; margin: .35rem 0 .7rem; }
 .va-riesgo .res { font-size: 1rem; color: var(--va-texto); line-height: 1.55; margin: 0 0 .8rem; }
 .va-meta { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; font-size: .9rem; color: var(--va-gris); }
-.va-conf { background: var(--va-oscuro); color: #fff; font-weight: 700; border-radius: 999px; padding: .2rem .45rem .2rem .8rem;
-  cursor: help; display: inline-flex; align-items: center; gap: .45rem; }
-.va-ayuda { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: #fff; color: var(--va-oscuro);
-  display: inline-grid; place-items: center; font-size: .75rem; font-weight: 900; }
+.va-conf { background: var(--va-oscuro); color: #fff; font-weight: 700; border-radius: 999px; padding: .2rem .8rem;
+  cursor: help; display: inline-flex; align-items: center; }
 /* texto solo para lectores de pantalla (el title no siempre se lee) */
 .va-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .va-aviso { display: flex; gap: .7rem; align-items: center; border-left: 6px solid var(--va-oscuro); background: #f1f3f5;
@@ -632,8 +630,7 @@ def bloque_riesgo(informe: dict, confianza: str | None, meta: str, sin_dato: str
     resumen = informe.get("resumen_ejecutivo") or ""
     # "estimada": la calcula la demo (ver confianza_global), no es un dato del modelo
     ayuda = AYUDA_CONFIANZA if _confianzas_de_riesgos(informe) else AYUDA_CONFIANZA_AGENTES
-    meta_html = (f'<span class="va-conf" title="{esc(ayuda)}">Confianza estimada: {esc(confianza)}'
-                 f'<span class="va-ayuda" aria-hidden="true">?</span></span>'
+    meta_html = (f'<span class="va-conf" title="{esc(ayuda)}">Confianza estimada: {esc(confianza)}</span>'
                  f'<span class="va-sr">{esc(ayuda)}</span>' if confianza else "") + \
         (f"<span>{esc(meta)}</span>" if meta else "")
     return (f'<div class="va-riesgo"><div class="nivel" style="background:{color}">'

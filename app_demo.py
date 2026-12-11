@@ -11,7 +11,8 @@ Pantalla:
   como una linea ("4 agentes · 31 s · sin rondas de debate") que se puede desplegar;
 - el informe, ordenado por lo que hay que decidir: nivel de riesgo, que hacer ahora,
   riesgos One Health, lo que falta para decidir mejor y la evidencia;
-- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar);
+- abajo, fija, la barra de firma (aprobar / rechazar con comentario / descargar PDF o Markdown);
+- "Nuevo caso" (arriba del informe y junto a las descargas) limpia todo menos el historial;
 - en la barra lateral, el historial de casos aprobados (vet_agent/historial.py): cargar o bajar.
 El "Modo equipo" (barra lateral o DEMO_MODO_EQUIPO=true) agrega la comparacion B1·B2·B3,
 el JSON y las salidas de los agentes. Lo que se dibuja (HTML/CSS) esta en vet_agent/vista_demo.py.
@@ -20,6 +21,7 @@ import json
 import pathlib
 import time
 import uuid
+from datetime import datetime
 
 import openai
 import pandas as pd
@@ -39,7 +41,9 @@ from vet_agent.config import (USAR_SIMULACION, LLM_MODELO, LLM_URL, LLM_TIMEOUT,
 llm.LLM_MAX_TOKENS = LLM_MAX_TOKENS_DEMO
 from vet_agent.datos import clima
 from vet_agent.grafo import construir_grafo, ESPECIALISTAS
+from vet_agent.informe_pdf import informe_a_pdf
 from vet_agent.main import CASO_H5N1
+from vet_agent.prompts import VERSION_PROMPTS
 
 st.set_page_config(page_title="VET·AGENT · Apoyo a la decisión", page_icon="🐔", layout="wide",
                    initial_sidebar_state="collapsed")
@@ -612,6 +616,24 @@ def pedir_formulario_vacio():
     st.session_state.escenario_elegido = None
 
 
+def pedir_nuevo_caso():
+    """Deja la pagina como al inicio para ingresar otro caso. El historial de aprobados no se toca."""
+    for clave in ("resultado", "error", "avance", "thread_id", "caso_a_analizar", "pdf_informe",
+                  "fecha_aprobacion", "segundos_analisis", "segundos_revision", "plegar_formulario",
+                  "falta_comentario", "historial_error"):
+        st.session_state.pop(clave, None)
+    st.session_state.comentarios = ""
+    st.session_state.grafo_vista = vista.grafo_inicial()
+    pedir_formulario_vacio()
+    st.session_state.subir = True  # vuelve arriba, al formulario vacio
+
+
+def boton_nuevo_caso(clave: str, corriendo: bool):
+    st.button("Nuevo caso", key=clave, icon=":material/add:", width="stretch", disabled=corriendo,
+              on_click=pedir_nuevo_caso,
+              help="Limpia el informe y el formulario para ingresar otro caso. El historial de casos aprobados se mantiene.")
+
+
 def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
     """Barra fija abajo: firmar (aprobar/rechazar) el borrador o descargar el informe aprobado."""
     with st.container(key="firma"):
@@ -628,14 +650,32 @@ def barra_firma(resultado: dict, pausa: dict | None, corriendo: bool):
             if st.session_state.pop("falta_comentario", False):
                 st.warning("Escribe un comentario para que el moderador sepa qué corregir.")
         else:
-            aviso_col, descarga_col = st.columns([3, 1], vertical_alignment="center")
+            aviso_col, pdf_col, md_col, nuevo_col = st.columns([1.8, 1, 1, 0.8], vertical_alignment="center")
             aviso_col.success("Informe aprobado por el revisor.", icon=":material/verified:")
             informe = resultado.get("evaluacion", {}).get("informe", {})
             id_escenario = st.session_state.get("escenario_elegido")
-            nombre = f"informe_{id_escenario}.md" if id_escenario and id_escenario != ESCENARIO_EJEMPLO else "informe.md"
-            descarga_col.download_button("Descargar informe (Markdown)", informe_a_markdown(informe, resultado),
-                                         file_name=nombre, mime="text/markdown", icon=":material/download:",
-                                         type="primary", width="stretch")
+            base = f"informe_{id_escenario}" if id_escenario and id_escenario != ESCENARIO_EJEMPLO else "informe"
+            pdf_col.download_button("Descargar informe (PDF)", pdf_del_informe(informe, resultado),
+                                    file_name=f"{base}.pdf", mime="application/pdf", icon=":material/picture_as_pdf:",
+                                    type="primary", width="stretch")
+            md_col.download_button("Descargar informe (Markdown)", informe_a_markdown(informe, resultado),
+                                   file_name=f"{base}.md", mime="text/markdown", icon=":material/download:",
+                                   width="stretch")
+            with nuevo_col:
+                boton_nuevo_caso("nuevo_caso_firma", corriendo)
+
+
+def pdf_del_informe(informe: dict, resultado: dict) -> bytes:
+    """El PDF del informe aprobado. Se arma una sola vez por analisis (cada recarga de la pagina lo reusaria)."""
+    guardado = st.session_state.get("pdf_informe")
+    if guardado and guardado[0] == st.session_state.get("thread_id"):
+        return guardado[1]
+    aprobacion = {"fecha": st.session_state.get("fecha_aprobacion"), "modelo": MODO,
+                  "version_prompts": VERSION_PROMPTS, "rechazos": vista_grafo().get("rechazos", 0)}
+    datos = informe_a_pdf(informe, resultado.get("resultados", {}), st.session_state.get("caso_a_analizar") or {},
+                          aprobacion, PENDIENTE)
+    st.session_state.pdf_informe = (st.session_state.get("thread_id"), datos)
+    return datos
 
 
 def ejecutar(pedido, lienzo):
@@ -664,6 +704,9 @@ def ejecutar(pedido, lienzo):
         # al aprobar solo se cierra el caso: el tiempo que importa es el de un rechazo
         if segundos is not None and not pedido["aprobado"]:
             st.session_state.segundos_revision = segundos
+        if segundos is not None and pedido["aprobado"]:
+            # queda en el PDF como fecha de la firma
+            st.session_state.fecha_aprobacion = datetime.now().strftime("%d-%m-%Y %H:%M")
         resultado = st.session_state.get("resultado") or {}
         if segundos is not None and pedido["aprobado"] and "__interrupt__" not in resultado:
             guardar_en_historial(resultado)
@@ -757,6 +800,9 @@ if error:
         st.button("Reintentar", icon=":material/refresh:", disabled=corriendo, on_click=pedir_reintento)
 
 if resultado:
+    # arriba del informe (en revision o aprobado): descartarlo y partir con otro caso
+    with st.columns([5, 1])[1]:
+        boton_nuevo_caso("nuevo_caso_arriba", corriendo)
     mostrar_informe(resultado, pausa)
 
 if st.session_state.get("modo_equipo"):
